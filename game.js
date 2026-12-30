@@ -1,7 +1,7 @@
 {
 const $=i=>document.getElementById(i),COL=['#c8483c','#d9a441','#5b8fb0','#e6dcc4'];
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const g={phase:'title',day:7,t:0,time:0,q:[],ring:[],held:null,act:[],lit:{},done:{},n:{ok:0,cut:0,miss:0},white:0,phone:0,hush:0};
+const g={phase:'title',day:7,t:0,time:0,q:[],ring:[],held:null,act:[],lit:{},done:{},n:{ok:0,cut:0,miss:0},white:0,phone:0};
 for(const p of PEOPLE)g.lit[p]=p!=='市外';
 let ptr=null,down=null;
 // 忙しさの調整。GAP:呼び出しの間隔(秒) / WAIT:鳴り止むまでの秒数 / READ:台詞一行を出しておく秒数
@@ -80,7 +80,7 @@ function finStep(dt){const f=g.fin;f.left-=dt;
  const p=Math.max(0,f.i+1-f.left/f.dur)/f.q.length;g.t+=(f.from+(f.to-f.from)*Math.min(1,p)-g.t)*Math.min(1,dt*3)}
 
 // ---- 進行 ----
-function start(day){g.day=day;g.t=0;g.ring=[];g.act=[];g.held=null;g.phone=0;g.fin=null;g.dial=null;g.hush=0;g.white=0;Scene.aim(0);
+function start(day){g.day=day;g.t=0;g.ring=[];g.act=[];g.held=null;g.phone=0;g.fin=null;g.dial=null;g.white=0;Scene.aim(0);
  g.q=DAYS[day].calls.map((c,i)=>({...c,...(c.alt&&g.done[c.alt.when]?c.alt:{}),at:1+i*GAP[day]}));
  g.len=day===1?170:g.q.at(-1).at+28;g.phase='play';$('card').hidden=true;$('log').replaceChildren();idle()}
 function card(day){g.phase='card';g.day=day;g.t=0;g.len=1;g.act=[];g.ring=[];g.held=null;const D=DAYS[day],c=$('card');c.className='';c.hidden=false;
@@ -96,23 +96,22 @@ function step(dt){
  g.time+=dt;if(g.phase!=='play')return;
  const tut=g.day===7&&!g.done['71']&&!g.n.cut&&!g.n.miss&&g.t>=1.2;
  const busy=g.ring.length||g.act.length||g.held;
- const quiet=!!(floor()?.c.quiet&&floor().i>=0);g.hush=Math.max(0,Math.min(1,g.hush+(quiet?dt*.6:-dt*.5)));$('talk').classList.toggle('quiet',quiet);
  if(g.fin){finStep(dt);if(g.phase!=='play')return}
  if(!(tut&&(g.ring.length||g.held))&&!g.fin&&!g.held?.self)g.t+=dt*(g.phone===1?2:!busy&&g.day>1&&g.t>1?3.5:1);
  const engaged=[...talking(),g.held?.c?.from];
  for(const c of [...g.q])if(c.at<=g.t&&!engaged.includes(c.from)&&!g.ring.some(r=>r.c.from===c.from)){g.q.splice(g.q.indexOf(c),1);g.ring.push({c,left:c.wait||WAIT[g.day]});ringT=0;idle()}
- for(const r of [...g.ring])if(!tut&&!quiet&&!engaged.includes(r.c.from)&&(r.left-=dt)<0){g.ring.splice(g.ring.indexOf(r),1);g.n.miss++;g.lit[r.c.from]=false;log('',`${r.c.from}の呼び出しが、止んだ。`);idle()}
- const h=g.held;if(h&&!h.self&&!tut&&(h.left-=dt)<0){g.held=null;pull();if(h.c.to===null&&h.c.lines){g.act.unshift({c:h.c,i:-1,left:.6,col:h.col});$('log').replaceChildren()}else if(h.c.to===null){g.done[h.c.id]=1;g.n.ok++;g.lit[h.c.from]=true;log(h.c.from,'……切れた。')}else{g.n.miss++;g.lit[h.c.from]=false;log(h.c.from,'もういい。')}idle()}
+ for(const r of [...g.ring])if(!tut&&!engaged.includes(r.c.from)&&(r.left-=dt)<0){g.ring.splice(g.ring.indexOf(r),1);g.n.miss++;g.lit[r.c.from]=false;log('',`${r.c.from}の呼び出しが、止んだ。`);idle()}
+ const h=g.held;if(h&&!h.self&&!tut&&(h.left-=dt)<0){g.held=null;pull();if(h.c.to===null&&h.c.lines){g.act.push({c:h.c,i:-1,left:.5,col:h.col})}else if(h.c.to===null){g.done[h.c.id]=1;g.n.ok++;g.lit[h.c.from]=true;log(h.c.from,'……切れた。')}else{g.n.miss++;g.lit[h.c.from]=false;log(h.c.from,'もういい。')}idle()}
  const fl=floor(); // 用件を聞いているあいだ、通話の声は止まる(レシーバーは一つしかない)
  for(const a of [...g.act])if((a.lg||a===fl&&(!g.held||talking().includes(g.held.c?.to)))&&(a.left-=dt)<0){a.i++;const l=a.c.lines[a.i];
   if(!l&&a.c.linger&&!a.lg){a.lg=1;a.left=a.c.linger;continue}
   if(a.lg===1){a.lg=2;log(a.c.from,a.c.bye);voice(a.c.from);a.left=READ(a.c.bye);continue}
   if(!l){g.act.splice(g.act.indexOf(a),1);g.done[a.c.id]=1;g.n.ok++;g.lit[a.c.from]=true;if(a.c.to2)g.lit[a.c.to2]=true;pull();idle();continue}
-  const who=l[0]==='a'?a.c.from:a.c.to2,text=l[0]==='b*'?ANY[a.c.to2]:l[1];log(who,text);if(l[2]==='bell')bell(1150,1420);a.c.quiet?tone([523,587,392,440,349][a.i%5],3,.09,'sine'):voice(who);a.left=READ(text)*(a.c.quiet?1.35:1)}
+  const who=l[0]==='a'?a.c.from:a.c.to2,text=l[0]==='b*'?ANY[a.c.to2]:l[1];log(who,text);if(l[2]==='bell')bell(1150,1420);voice(who);a.left=READ(text)}
  if(g.day===1&&g.phone===0&&g.t>62&&!busy&&!g.q.length||g.day===1&&g.phone===0&&g.t>78){g.phone=1;ringT=0;if(!g.held)idle()}
- if(!quiet&&(ringT-=dt)<0&&(g.ring.length||g.phone===1)){g.phone===1?bell(620,780):bell(1150,1420);ringT=g.phone===1?1.5:1.9}
+ if((ringT-=dt)<0&&(g.ring.length||g.phone===1)){g.phone===1?bell(620,780):bell(1150,1420);ringT=g.phone===1?1.5:1.9}
  if(g.day===1)g.white=Math.max(0,(g.t-g.len+9)/9)**2;
- if(rum)rum.gain.value=(1-g.hush)*Math.min(1.6,.05/Math.max(rem(),.02)+(7-g.day)*.03);
+ if(rum)rum.gain.value=Math.min(1.6,.05/Math.max(rem(),.02)+(7-g.day)*.03);
  if(g.t>=g.len){if(g.day===1)finish();else if(!busy&&!g.q.length)card(g.day-1)}
 }
 let html='';
@@ -124,15 +123,15 @@ function paint(){
  const used=g.phase==='play'?[...g.act.map(a=>a.col),g.held?.col]:[],c=`空きコード ${COL.map((v,i)=>used.includes(i)?'':`<u style="background:${v}"></u>`).filter(Boolean).slice(0,g.phase==='play'?Math.max(0,free()):cords()).join('')}`;if($('cords').dataset.c!==c){$('cords').dataset.c=c;$('cords').innerHTML=c}
  const R=$('app').getBoundingClientRect(),at=n=>{const r=J[n].children[1].getBoundingClientRect();return [r.left+r.width/2-R.left,r.top+r.height/2-R.top]};
  const wire=(a,b,c,s)=>{const sag=Math.min(70,24+Math.hypot(a[0]-b[0],a[1]-b[1])*.22),y=Math.min(R.height-8,(a[1]+b[1])/2+sag);const d=`M${a}Q${(a[0]+b[0])/2+s} ${y} ${b}`;return `<path d="${d}" stroke="#0007" transform="translate(0 4)"/><path d="${d}" stroke="${COL[c]}"/><circle cx="${a[0]}" cy="${a[1]}" r="8" fill="#d8b06a"/><circle cx="${b[0]}" cy="${b[1]}" r="8" fill="#d8b06a"/>`};
- const ear=()=>{const v=$('view').getBoundingClientRect();return [v.width*.553,v.height*.45]},tel=()=>{const v=$('view').getBoundingClientRect();return [v.width*.31,v.height*.8]};
- let s='';for(const a of g.act)s+=wire(at(a.c.from),a.c.to2===ME?tel():a.c.to2?at(a.c.to2):ear(),a.col,still?0:Math.sin(g.time*2+a.col)*3);
+ const tel=()=>{const v=$('view').getBoundingClientRect();return [v.width*.31,v.height*.8]};
+ let s='';for(const a of g.act)if(a.c.to2)s+=wire(at(a.c.from),a.c.to2===ME?tel():at(a.c.to2),a.col,still?0:Math.sin(g.time*2+a.col)*3);
  if(g.dial&&g.phase==='play')s+=wire(tel(),at(g.dial),0,0);
  if(g.held){const a=g.held.self?tel():at(g.held.c.from);if(g.held.self||g.held.c.to!==null)s+=wire(a,ptr||[a[0]+30,a[1]+40],g.held.col,0)}
  if(s!==html)$('wire').innerHTML=html=s;
  const shake=!still&&g.day===1&&g.phase==='play'&&g.t>g.len-16?(g.t-g.len+16)*.2:0;$('view').style.transform=shake?`translate(${(Math.random()-.5)*shake}px,${(Math.random()-.5)*shake}px)`:'';
 }
 let acc=1;
-function frame(dt){step(dt);paint();acc+=dt;if(acc>.08){acc=0;Scene.draw({day:g.day,frac:frac(),rem:rem(),lit:g.lit,ring:g.ring.map(r=>r.c.from),talk:talking(),time:g.time,phone:g.phone===1,hush:g.hush,white:Math.min(1,g.white)})}}
+function frame(dt){step(dt);paint();acc+=dt;if(acc>.08){acc=0;Scene.draw({day:g.day,frac:frac(),rem:rem(),lit:g.lit,ring:g.ring.map(r=>r.c.from),talk:talking(),time:g.time,phone:g.phone===1,white:Math.min(1,g.white)})}}
 let prev=0;function loop(t){const dt=Math.min(.1,(t-prev)/1000||0);prev=t;frame(dt);requestAnimationFrame(loop)}
 function boot(d){title();if(d?.lit&&d.day){Object.assign(g,{lit:d.lit,done:d.done,n:d.n});card(d.day)}requestAnimationFrame(loop)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>['play','card'].includes(g.phase)?{day:g.day,lit:g.lit,done:g.done,n:g.n}:{});

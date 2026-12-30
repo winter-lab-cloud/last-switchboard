@@ -24,7 +24,7 @@ const Scene = (() => {
  function pos(rem){const k=Math.max(0,Math.min(1,(6.25-rem)/6));return [252-86*k*k-6*k,27+20*k]}
 
  function draw(s){ // {day,frac,rem,lit,ring,talk,time,phone,white,seated}
-  const {day,frac,rem}=s,hush=day===1?1:s.hush||0,time=s.time,f=Math.floor(time*10),[mx,my]=pos(rem),mr=radius(rem);
+  const {day,frac,rem}=s,time=s.time,f=Math.floor(time*10),[mx,my]=pos(rem),mr=radius(rem);
   const sk=SKY[day],n=Math.min(1,frac*2.2),top=mix(sk[0],sk[2],n),bot=mix(sk[1],sk[3],n);
   const glow=mix([255,226,190],[226,255,238],day<=2?1:0),power=mr*mr*(day===1?1.5:3.2),px=img.data;
   const tail=mr*5+16,rot=.34;
@@ -63,13 +63,13 @@ const Scene = (() => {
   for(let i=0;i<FIRE[day];i++){const p=60+((i*61)%232),y=HZ+12+rnd(i+5)*8;if(day!==2)for(let k=0;k<16;k++){const u=(k+time*2+i)%16;R(p+Math.sin(u*.5+i)*2+u*.9,y-u*3.2,3+u*.45,3,`rgba(28,18,24,${(.5*(1-u/16)).toFixed(2)})`)}
    for(let k=0;k<5;k++)R(p-3+k*1.5,y-2-rnd(f+k+i*9)*6,2,3+rnd(f+k)*4,k%2?'#ff7a2e':'#ffd35a')}
   if(day<=3)for(let i=0;i<(day===1?70:44);i++){const up=day===1?-1:1,y=((rnd(i)*WH+up*time*(5+rnd(i+4)*7))%WH+WH)%WH;R(WX+(rnd(i+20)*WW+Math.sin(time+i)*4),WY+y,1,1,day===3?'#e8c8b8aa':'#ffffffaa')}
-  // 科学者の電話のあいだ、窓は墨と白だけになる。黒い空、白い輪郭の街、斜めに降る石
-  if(hush>0)ink(s,hush,mx,my,mr);
+  // 最後の夜、窓は墨と白だけになる
+  if(day===1)ink(s,mx,my,mr);
   x.restore();
   room(s,mr,glow);
-  if(hush>0){x.globalCompositeOperation='saturation';x.fillStyle=`rgba(128,128,128,${hush})`;x.fillRect(0,0,W,H);x.globalCompositeOperation='source-over';
+  if(day===1){x.globalCompositeOperation='saturation';x.fillStyle='#808080';x.fillRect(0,0,W,H);x.globalCompositeOperation='source-over';
    // 色が残るのは、つないだ人の灯だけ
-   if(day===1){x.save();x.beginPath();x.rect(WX,WY,WW,95);x.rect(WX,100,68,8);x.rect(232,100,WX+WW-232,8);x.clip();lights(s);x.restore()}}
+   {x.save();x.beginPath();x.rect(WX,WY,WW,95);x.rect(WX,100,68,8);x.rect(232,100,WX+WW-232,8);x.clip();lights(s);x.restore()}}
   if(s.white>0){x.fillStyle=`rgba(255,255,255,${s.white})`;x.fillRect(0,0,W,H)}
  }
  // 斜めに降る石。n:数。大きいものは頭に岩肌が見える
@@ -79,25 +79,23 @@ const Scene = (() => {
   if(many&&big){R(a-4,b-2,10,8,'#070708');R(a-3,b-3,8,10,'#070708')}
   for(let k=0;k<l;k++){const w=big?Math.max(1,5-k*.11):k<l*.3&&i%3===0?2:1;R(a+k,b-k*.78,w,w,k<l*.62?c1:c2)}
   if(big){R(a-3,b-1,8,6,c1);R(a-2,b-2,6,8,c1);R(a-1,b,2,2,'#111');R(a+2,b+2,1,2,'#111');R(a,b+4,1,1,'#111')}}}
- // 墨と白の窓。科学者の電話のあいだと、最後の夜
- function ink(s,h,mx,my,mr){
-  const t=s.time,end=s.day===1,K='#070708',f=end?s.frac:0,rr=end?mr*(.42+.4*f**6):mr;x.globalAlpha=h;R(WX,WY,WW,WH,K);
-  const lo=end?34:46;for(let j=lo;j<HZ-WY+10;j++)for(let i=0;i<WW;i++)if((j-lo)/(HZ-WY+4-lo)+B[(i&3)+(j&3)*4]*.9>.6)R(WX+i,WY+j,1,1,'#f4f4f2');
+ // 墨と白の窓。最後の夜だけ
+ function ink(s,mx,my,mr){
+  const t=s.time,K='#070708',f=s.frac,rr=mr*(.42+.4*f**6);R(WX,WY,WW,WH,K);
+  const lo=34;for(let j=lo;j<HZ-WY+10;j++)for(let i=0;i<WW;i++)if((j-lo)/(HZ-WY+4-lo)+B[(i&3)+(j&3)*4]*.9>.6)R(WX+i,WY+j,1,1,'#f4f4f2');
   for(let i=0;i<110;i++)R(WX+rnd(i+700)*WW,WY+rnd(i+800)*50,1,1,i%4?'#8b8b8b':'#fff');
   for(let k=0;k<70;k++)R(mx+rr*.5+k,my-rr*.4-k*.6,2,Math.max(1,rr*1.1*(1-k/70)),k<44||k%2?'#fff':'#8b8b8b');
-  if(!end)shower(t,10,'#fff','#9a9a9a');
   // 本体の岩。右上から光が当たり、左下は点描の影に沈む
   for(let j=-Math.ceil(rr);j<=rr;j++){const w=Math.sqrt(Math.max(0,rr*rr-j*j))*(1+Math.min(.05,1.2/rr)*Math.sin(j*.7))|0,Y=(my|0)+j;if(Y<WY||Y>108)continue;R((mx|0)-w-1,Y,w*2+2,1,K);for(let i=-w;i<w;i++){const X=(mx|0)+i;if((i-j)/rr*.5+.72+B[(X&3)+(Y&3)*4]*.8>.5)R(X,Y,1,1,'#fff')}}
   if(rr>7){x.save();x.beginPath();x.rect(WX,WY,WW,103);x.clip();for(let i=0;i<16;i++){const a=rnd(i+30)*6.28,q=rr*.82*Math.sqrt(rnd(i+60)),w=Math.max(1.5,rr*(.05+rnd(i+90)*.12)),X=mx+Math.cos(a)*q,Y=my+Math.sin(a)*q;for(let k=0;k<w*7;k++){const u=k/(w*7)*6.28;if(u<4.6||k%3===0)R(X+Math.cos(u)*w*1.25,Y+Math.sin(u)*w*.8,1,1,K)}for(let k=0;k<w*2;k++)R(X-w+rnd(k+i)*w*1.6,Y-w*.4+rnd(k+i+9)*w*.8,1,1,K)}x.restore()}
-  if(end)shower(t,40+f*50,'#fff','#b5b5b5',1);
+  shower(t,40+f*50,'#fff','#b5b5b5',1);
   // 海と大地。最後の夜は地面そのものが流れだす
   R(WX,HZ,WW,30,K);for(let i=0;i<40;i++)R(WX+rnd(i)*66,HZ+1+rnd(i+77)*25,3+rnd(i+5)*12,1,i%3?'#fff':'#8b8b8b');
-  if(end){for(let j=0;j<30;j+=1)for(let i=40;i<WW;i++){const v=Math.sin(i*.07+j*.55+Math.sin(i*.035+t*.25+j*.2)*2.6);if(Math.abs(v)<.13+.1*(j%3===0))R(WX+i,HZ+j,1,1,v>0?'#fff':'#9a9a9a')}
+  {for(let j=0;j<30;j+=1)for(let i=40;i<WW;i++){const v=Math.sin(i*.07+j*.55+Math.sin(i*.035+t*.25+j*.2)*2.6);if(Math.abs(v)<.13+.1*(j%3===0))R(WX+i,HZ+j,1,1,v>0?'#fff':'#9a9a9a')}
    for(let i=0;i<7;i++){const q=(t*.16+rnd(i+5))%1,a=WX+44+rnd(i+15+Math.floor(t*.16+rnd(i+5))*9)*(WW-54),hh=(q<.25?q*4:1-(q-.25)/.75)*(9+rnd(i)*13);for(let k=0;k<hh;k++){const w=(1-k/hh)*4;R(a-w,HZ+6-k,w*2+1,1,K);R(a-w,HZ+6-k,1,1,'#fff');R(a+w,HZ+6-k,1,1,'#fff')}if(q<.35)for(let k=0;k<7;k++)R(a+(rnd(k+i)-.5)*q*70,HZ-q*44*rnd(k+9)-4,1,1,'#fff')}}
   const box=(a,b,w,c,i)=>{const cut=f*rnd(i+3)*13;b+=cut;R(a,b,w,120-b,K);if(cut>3)for(let k=0;k<w;k++)R(a+k,b-rnd(k+i)*4,1,4,k%2?K:'#fff');else R(a,b,w,1,'#fff');R(a,b,1,120-b,'#fff');R(a+w-1,b,1,120-b,'#fff');for(let k=0;k<c;k++)R(a+2+rnd(a+k)*(w-4),b+3+rnd(a+k*3)*16,1,1,'#bbb')};
-  far.forEach(([p,w,v],i)=>{if(!end||i%3)box(p,HZ+8-v,w,3,i)});near.forEach(([p,w,v],i)=>{if(!end||i%4!==1)box(p,HZ+20-v,w,5,i+40)});
-  if(!end){const [a,b]=SPOT['研究所'];box(a-6,b-3,13,2,0);R(a-1,b,3,3,'#fff')}
-  x.globalAlpha=1;if(end)marks(s,'#19191c',0)}
+  far.forEach(([p,w,v],i)=>{if(i%3)box(p,HZ+8-v,w,3,i)});near.forEach(([p,w,v],i)=>{if(i%4!==1)box(p,HZ+20-v,w,5,i+40)});
+  marks(s,'#19191c',0)}
  function marks(s,c,f){
   const D=(n,fn)=>fn(...SPOT[n]);
   R(14,76,20,4,c);D('灯台',(a,b)=>{R(a-2,b-2,5,2,c);R(a-1,b+2,3,12,'#d9d2c6');R(a-1,b+6,3,3,'#a8483a');
